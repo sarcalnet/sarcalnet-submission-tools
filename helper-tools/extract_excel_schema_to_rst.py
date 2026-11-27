@@ -88,7 +88,6 @@ MAX_LINE_LEN = 80
 DEFAULT_SKIP_SHEETS = frozenset(
     {
         "README",
-        "unavailability (optional)",
         "definitions",
     }
 )
