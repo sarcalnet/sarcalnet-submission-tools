@@ -188,8 +188,22 @@ class BaseFormatter:
         return "\n".join(lines)
 
     @staticmethod
-    def field_block(label: str, value) -> str:
-        return f":{label}: {value}"
+    def field_block(label: str, value, indent: str | int = 4) -> str:
+        prefix = " " * indent if isinstance(indent, int) else indent
+        lines = [f":{label}:"]
+        # if any(len(line) >= MAX_LINE_LEN for line in value.splitlines()):
+        #     lines.extend(
+        #         textwrap.wrap(
+        #             value,
+        #             MAX_LINE_LEN,
+        #             initial_indent=prefix,
+        #             subsequent_indent=prefix,
+        #         )
+        #     )
+        # else:
+        #     lines.append(textwrap.indent(value, prefix=prefix))
+        lines.append(textwrap.indent(value, prefix=prefix))
+        return "\n".join(lines)
 
     @abc.abstractmethod
     def format_section(
@@ -237,6 +251,50 @@ class SimpleFormatter(BaseFormatter):
                 self.format_validity_range(field_info.validity_range, level + 1)
             )
             parts.append("")
+
+        return "\n".join(parts)
+
+    def format_section(
+        self, title: str, fields: Iterator[FieldInfo], level: int = 1
+    ) -> str:
+        """Generate lines of a RST section."""
+        parts = []
+
+        title = SHEETS_NAME_TO_TITLE[title]
+        parts.append(self.make_title(title, level))
+        parts.append("")
+
+        for field_info in fields:
+            parts.append(self.format_field(field_info, level=level + 1))
+            parts.append("")
+
+        return "\n".join(parts)
+
+
+class CompactFormatter(BaseFormatter):
+    def format_description(self, description: str) -> str:
+        parts = []
+        for paragraph in re.split(r"\n\W*\n", description, flags=re.MULTILINE):
+            parts.extend(textwrap.wrap(paragraph, MAX_LINE_LEN))
+        return "\n".join(parts)
+
+    def format_field(self, field_info: FieldInfo, level: int = 2) -> str:
+        parts = []
+
+        column_title = field_info.title or field_info.field_id
+        parts.append(self.make_title(column_title, level))
+        parts.append("")
+        parts.append(self.format_description(field_info.description))
+        parts.append("")
+        parts.append(self.field_block("Field ID", field_info.field_id))
+        parts.append(self.field_block("Units", "--"))
+        parts.append(self.field_block("Required", field_info.mandatory))
+        parts.append(
+            self.field_block(
+                "Validity range", field_info.validity_range or "--"
+            )
+        )
+        parts.append("")
 
         return "\n".join(parts)
 
@@ -482,7 +540,7 @@ def main():
 
     preamble = f"Source file: ``{source.name}``"
     generator = generator_type(
-        model, doc_title, preamble=preamble, formatter=SimpleFormatter()
+        model, doc_title, preamble=preamble, formatter=CompactFormatter()
     )
     generator.generate_doc(output, force=args.force)
 
