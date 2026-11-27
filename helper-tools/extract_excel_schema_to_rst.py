@@ -57,12 +57,22 @@ from collections.abc import Mapping, Iterator, Collection
 import openpyxl
 
 
-class FieldInfoRows(NamedTuple):
+class OldFieldInfoRows(NamedTuple):
     title: int = 1
     field_id: int = 2
     mandatory: int = 3
     description: int = 4
     validity_range: int = 5
+    # units: int = 1
+
+
+class FieldInfoRows(NamedTuple):
+    title: int = 1
+    field_id: int = 2
+    mandatory: int = 3
+    units: int = 4
+    description: int = 5
+    validity_range: int = 6
 
 
 class FieldInfo(NamedTuple):
@@ -70,7 +80,8 @@ class FieldInfo(NamedTuple):
     field_id: str
     mandatory: str
     description: str
-    validity_range: str
+    units: str = ""
+    validity_range: str = ""
 
 
 MAX_LINE_LEN = 80
@@ -149,6 +160,9 @@ class DataModel:
                 ),
                 description=self._cell_text(
                     ws.cell(row=info_rows.description, column=col).value
+                ),
+                units=self._cell_text(
+                    ws.cell(row=info_rows.units, column=col).value
                 ),
                 validity_range=self._cell_text(
                     ws.cell(row=info_rows.validity_range, column=col).value
@@ -312,7 +326,7 @@ class CompactFormatter(BaseFormatter):
             parts.append(self.format_description(field_info.description))
             parts.append("")
         parts.append(self.field_block("Field ID", f"``{field_info.field_id}``"))
-        parts.append(self.field_block("Units", "--"))
+        parts.append(self.field_block("Units", field_info.units or "--"))
         parts.append(self.field_block("Required", field_info.mandatory))
         parts.append(
             self.field_block(
@@ -521,6 +535,12 @@ def parse_args():
         help="Row in which it is specified if a field is mandatory or not.",
     )
     parser.add_argument(
+        "--units-row",
+        type=int,
+        default=DEFAULT_INFO_ROWS.units,
+        help="Row containing the units specification.",
+    )
+    parser.add_argument(
         "--description-row",
         type=int,
         default=DEFAULT_INFO_ROWS.description,
@@ -558,6 +578,7 @@ def main():
         field_id=args.field_id_row,
         mandatory=args.mandatory_row,
         description=args.description_row,
+        units=args.units_row,
         validity_range=args.validity_range_row,
     )
 
