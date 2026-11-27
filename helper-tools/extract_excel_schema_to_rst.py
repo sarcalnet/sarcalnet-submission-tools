@@ -124,7 +124,7 @@ class DataModel:
 
     @staticmethod
     def _cell_text(value):
-        return "" if value is None else str(value)
+        return "" if value is None else str(value).strip()
 
     def iter_fields(
         self,
@@ -205,6 +205,34 @@ class BaseFormatter:
         lines.append(textwrap.indent(value, prefix=prefix))
         return "\n".join(lines)
 
+    @staticmethod
+    def _is_rst_listing(paragraph) -> bool:
+        paragraph = textwrap.dedent(paragraph)
+        return all(line[0] == "-" for line in paragraph.splitlines())
+
+
+    @staticmethod
+    def _is_rst_code(paragraph: str) -> bool:
+        return paragraph != textwrap.dedent(paragraph)
+
+
+    @classmethod
+    def _format_paragraph(cls, description: str) -> str:
+            parts = []
+            for paragraph in re.split(
+                r"\n\W*\n", description, flags=re.MULTILINE
+            ):
+                if (
+                    not cls._is_rst_listing(paragraph)
+                    and not cls._is_rst_code(paragraph)
+                ):
+                    parts.append(
+                        "\n".join(textwrap.wrap(paragraph, MAX_LINE_LEN))
+                    )
+                else:
+                    parts.append(paragraph)
+            return "\n\n".join(parts)
+
     @abc.abstractmethod
     def format_section(
         self, title: str, fields: Iterator[FieldInfo], level: int = 1
@@ -217,9 +245,8 @@ class SimpleFormatter(BaseFormatter):
         parts = []
         parts.append(self.make_title("Description", level))
         parts.append("")
-        for paragraph in re.split(r"\n\W*\n", description, flags=re.MULTILINE):
-            parts.extend(textwrap.wrap(paragraph, MAX_LINE_LEN))
-        return "\n".join(parts)
+        parts.append(self._format_paragraph(description))
+        return "\n\n".join(parts)
 
     def format_validity_range(self, validity_range: str, level: int = 3) -> str:
         parts = []
@@ -273,10 +300,7 @@ class SimpleFormatter(BaseFormatter):
 
 class CompactFormatter(BaseFormatter):
     def format_description(self, description: str) -> str:
-        parts = []
-        for paragraph in re.split(r"\n\W*\n", description, flags=re.MULTILINE):
-            parts.extend(textwrap.wrap(paragraph, MAX_LINE_LEN))
-        return "\n".join(parts)
+        return self._format_paragraph(description)
 
     def format_field(self, field_info: FieldInfo, level: int = 2) -> str:
         parts = []
@@ -284,9 +308,10 @@ class CompactFormatter(BaseFormatter):
         column_title = field_info.title or field_info.field_id
         parts.append(self.make_title(column_title, level))
         parts.append("")
-        parts.append(self.format_description(field_info.description))
-        parts.append("")
-        parts.append(self.field_block("Field ID", field_info.field_id))
+        if field_info.description:
+            parts.append(self.format_description(field_info.description))
+            parts.append("")
+        parts.append(self.field_block("Field ID", f"``{field_info.field_id}``"))
         parts.append(self.field_block("Units", "--"))
         parts.append(self.field_block("Required", field_info.mandatory))
         parts.append(
@@ -311,6 +336,8 @@ class CompactFormatter(BaseFormatter):
         for field_info in fields:
             parts.append(self.format_field(field_info, level=level + 1))
             parts.append("")
+
+        parts.pop()  # drop tha last empty line
 
         return "\n".join(parts)
 
