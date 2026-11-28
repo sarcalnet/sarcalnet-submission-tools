@@ -84,6 +84,12 @@ class FieldInfo(NamedTuple):
     validity_range: str = ""
 
 
+class ChangeRecord(NamedTuple):
+    date: str
+    version: str
+    description: str
+
+
 MAX_LINE_LEN = 80
 DEFAULT_SKIP_SHEETS = frozenset(
     {
@@ -100,6 +106,7 @@ SHEETS_NAME_TO_TITLE: dict[str, str] = {
     "unavailability (optional)": "Site unavailability",
     "definitions": "Definitions",
 }
+DEFAULT_CHANGELOG_SHEET = "README"
 
 
 class DataModel:
@@ -108,6 +115,7 @@ class DataModel:
         filename,
         skip_sheet: Collection[str] = DEFAULT_SKIP_SHEETS,
         field_info_rows: FieldInfoRows = DEFAULT_INFO_ROWS,
+        changelog_sheet: str = DEFAULT_CHANGELOG_SHEET,
     ):
         self._wb = openpyxl.load_workbook(
             filename,
@@ -116,6 +124,7 @@ class DataModel:
         )
         self._skip_sheets = {sheet.casefold() for sheet in skip_sheet}
         self._field_info_rows = FieldInfoRows(*field_info_rows)
+        self._changelog_sheet = changelog_sheet
 
     def iter_sections(self) -> Iterator[str]:
         for title in self._wb.sheetnames:
@@ -124,6 +133,7 @@ class DataModel:
 
     @functools.cache  # noqa: B019
     def _used_columns(self, section: str, rows: FieldInfoRows) -> list[int]:
+        # TODO: why not just "range(1, self._wb[section].max_column + 1)" ?
         ws = self._wb[section]
         columns = []
         for col in range(1, ws.max_column + 1):
@@ -167,6 +177,22 @@ class DataModel:
                     ws.cell(row=info_rows.validity_range, column=col).value
                 ),
             )
+
+    def get_changelog(self) -> list[ChangeRecord]:
+        sheet = self._wb[self._changelog_sheet]
+        return [
+            ChangeRecord(
+                date=(
+                    date.value.date().isoformat()
+                    if date.is_date
+                    else date.value
+                ),
+                version=version.value or "",
+                description=description.value or "",
+            )
+            for date, version, description, *_ in sheet.iter_rows()
+            if date.value is not None
+        ]
 
 
 class BaseFormatter:
@@ -223,11 +249,9 @@ class BaseFormatter:
         paragraph = textwrap.dedent(paragraph)
         return all(line[0] == "-" for line in paragraph.splitlines())
 
-
     @staticmethod
     def _is_rst_code(paragraph: str) -> bool:
         return paragraph != textwrap.dedent(paragraph)
-
 
     @classmethod
     def _format_paragraph(cls, description: str) -> str:
@@ -251,6 +275,35 @@ class BaseFormatter:
         self, title: str, fields: Iterator[FieldInfo], level: int = 1
     ) -> str:
         """Generate lines of a RST section."""
+
+    @classmethod
+    def format_changelog(
+        cls,
+        changelog: list[ChangeRecord],
+        title: str = "Change History",
+        level: int = 1,
+    ) -> str:
+        parts = []
+        parts.append(cls.make_title(title, level=level))
+
+        for record in reversed(changelog):
+            section_title = f"{record.version} ({record.date or 'UNRELEASED'})"
+            parts.append(cls.make_title(section_title, level=level + 1))
+
+            changelist = "\n".join(
+                "\n".join(
+                    textwrap.wrap(
+                        item,
+                        initial_indent="- ",
+                        subsequent_indent="  ",
+                        width=MAX_LINE_LEN,
+                    )
+                )
+                for item in record.description.splitlines()
+            )
+            parts.append(changelist)
+
+        return "\n\n".join(parts)
 
 
 class SimpleFormatter(BaseFormatter):
@@ -417,28 +470,26 @@ class SphinxDocGenerator(BaseDocGenerator):
         name = re.sub(r"\s*\(.*\)\s*", "", name)
         return name.lower().replace(" ", "_")
 
-    def format_toctree(self, indent: str | int = 3) -> str:
+    def format_toctree(
+        self, items: Iterator[str], indent: str | int = 3
+    ) -> str:
         prefix = " " * indent if isinstance(indent, int) else indent
         lines = []
         lines.append(".. toctree::")
         # lines.append("   :maxdepth: 2")
         lines.append("")
-        lines.extend(
-            f"{prefix}"
-            f"{self._normalize_filename(SHEETS_NAME_TO_TITLE.get(sect, sect))}"
-            for sect in self.model.iter_sections()
-        )
+        lines.extend(f"{prefix}{item}" for item in items)
         lines.append("")
         return "\n".join(lines)
 
-    def format_index(self) -> str:
+    def format_index(self, items: Iterator[str]) -> str:
         parts = []
         parts.append(self.formatter.make_title(self.title, level=1))
         parts.append("")
         if self.preamble:
             parts.append(self.preamble)
             parts.append("")
-        parts.append(self.format_toctree())
+        parts.append(self.format_toctree(items))
         return "\n".join(parts)
 
     def format_doc(self, section: str) -> str:
@@ -453,6 +504,7 @@ class SphinxDocGenerator(BaseDocGenerator):
         """
         out_path.mkdir(parents=True, exist_ok=True)
 
+        toc_entries = []
         for section in self.model.iter_sections():
             section_text = self.format_doc(section)
             section_name = self._normalize_filename(
@@ -461,10 +513,18 @@ class SphinxDocGenerator(BaseDocGenerator):
             section_path = out_path / f"{section_name}.rst"
             _remove(section_path, force)
             section_path.write_text(section_text)
+            toc_entries.append(section_name)
+
+        changelog = self.formatter.format_changelog(self.model.get_changelog())
+        section_name = "changelog"
+        section_path = out_path / f"{section_name}.rst"
+        _remove(section_path, force)
+        section_path.write_text(changelog)
+        toc_entries.append(section_name)
 
         index_path = out_path / "index.rst"
         _remove(index_path, force)
-        index_path.write_text(self.format_index())
+        index_path.write_text(self.format_index(toc_entries))
 
 
 def title_from_source(source: pathlib.Path):
@@ -590,8 +650,6 @@ def main():
         model, doc_title, preamble=preamble, formatter=CompactFormatter()
     )
     generator.generate_doc(output, force=args.force)
-
-    print(output.resolve())
 
 
 if __name__ == "__main__":
