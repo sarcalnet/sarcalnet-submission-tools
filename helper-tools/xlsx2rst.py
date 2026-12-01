@@ -32,13 +32,14 @@
 """Generate documentation for the SARCalNet submission template.
 
 The tool analyzes the SARCalNet submission template, extracts
-the documentation for each of the fields, and generate
+the documentation for each of the fields, and generate sphinx compatible
 ReStructuredText documentation.
 
 The input template file in XLSX format is assumed to have:
 * display title in row 1,
 * field name in row 2,
 * indication of mandatory/optional fields in row 3,
+* units of measurement in row 4,
 * literal comment blocks in rows 4-5.
 
 """
@@ -230,17 +231,6 @@ class BaseFormatter:
     def field_block(label: str, value, indent: str | int = 4) -> str:
         prefix = " " * indent if isinstance(indent, int) else indent
         lines = [f":{label}:"]
-        # if any(len(line) >= MAX_LINE_LEN for line in value.splitlines()):
-        #     lines.extend(
-        #         textwrap.wrap(
-        #             value,
-        #             MAX_LINE_LEN,
-        #             initial_indent=prefix,
-        #             subsequent_indent=prefix,
-        #         )
-        #     )
-        # else:
-        #     lines.append(textwrap.indent(value, prefix=prefix))
         lines.append(textwrap.indent(value, prefix=prefix))
         return "\n".join(lines)
 
