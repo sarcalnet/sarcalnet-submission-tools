@@ -2,7 +2,7 @@ SARCalNet Submission Tools
 ==========================
 
 This repository hosts support tools used to manage ingestion of
-calibration data into teh SARCalNet DataBase.
+calibration data into the SARCalNet DataBase.
 
 Content overview:
 
@@ -10,7 +10,7 @@ Content overview:
     contains demo notebooks for the use of the SARCalNet Python API.
 :helper-tools:
     contains helper tools.
-    One of the helper tool can be used to extract the documentation of
+    One of the helper tools can be used to extract the documentation of
     teh fields of submission template and produce a ReStructuredText
     document.
 :scn_db_tools:
@@ -35,7 +35,7 @@ Git repository::
     $ git clone git@github.com:sarcalnet/sarcalnet-submission-tools.git
     $ pre-commit install
 
-Once pre commit is enabled, check are performed automatically at each commit.
+Once pre commit is enabled, checks are performed automatically at each commit.
 
 
 License
