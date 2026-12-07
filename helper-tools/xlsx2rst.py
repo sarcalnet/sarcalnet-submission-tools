@@ -103,6 +103,7 @@ SHEETS_NAME_TO_TITLE: dict[str, str] = {
     "README": "README",
     "site": "Calibration Sites",
     "cr": "Corner Reflectors",
+    "dt": "Distributed Targets",
     "survey": "Calibration Site Surveys",
     "unavailability (optional)": "Site unavailability",
     "definitions": "Definitions",
