@@ -293,7 +293,7 @@ class BaseFormatter:
             )
             parts.append(changelist)
 
-        return "\n\n".join(parts)
+        return "\n\n".join(parts) + "\n"
 
 
 class SimpleFormatter(BaseFormatter):
@@ -635,7 +635,7 @@ def main():
         source, skip_sheet=skip_sheets, field_info_rows=field_info_rows
     )
 
-    preamble = f"Source file: ``{source.name}``"
+    preamble = f"Source file:\n``{source.name}``."
     generator = generator_type(
         model, doc_title, preamble=preamble, formatter=CompactFormatter()
     )
