@@ -130,7 +130,7 @@ class DataFetcher:
 
 
 class Outputter:
-    FIRST_DATA_ROW = 6
+    FIRST_DATA_ROW = 7
     MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     PACKAGE_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -335,6 +335,7 @@ class Outputter:
         self, source_file: str, data: dict[str, None] | dict[str, GeoDataFrame], target_file: str
     ):
         source = pd.read_excel(source_file, sheet_name=None)
+        source_header_rows = Outputter.FIRST_DATA_ROW - 2
 
         with ExcelWriter(target_file, "openpyxl") as excel_writer:
             readme = source["README"].copy()
@@ -351,6 +352,7 @@ class Outputter:
                 + sites["primary_target_type_id"].astype(str).str[:2]
             )
             sites["special_requests"] = sites["special_requests"].replace({True: "Y", False: "N"})
+            sites["active_until"] = sites["active_until"].astype(object).fillna("-")
             sites.insert(0, "unique_site_id", sites.pop("unique_site_id"))
             sites.rename(
                 columns={
@@ -365,13 +367,13 @@ class Outputter:
                     "special_requests": "Willing to consider special requests",
                     "responsible_organization": "Responsible Organization",
                     "website": "Website",
-                    "active_from": "Active from  (YYYY-MM-DD)",
-                    "active_until": 'Active until (YYYY-MM-DD or "-")',
+                    "active_from": "Active from",
+                    "active_until": "Active until",
                     "poc_name": "POC Name",
                     "poc_email": "POC email",
                     "poc_name2": "Additional POC Name",
                     "poc_email2": "Additional POC email",
-                    "centroid": "Centroid of the site (latitude and longitude in decima deg)",
+                    "centroid": "Centroid of the site",
                     "boundaries": "Boundaries",
                     "maintenance_schedule": "Planned maintenance schedule",
                     "landcover": "Characteristics",
@@ -379,7 +381,7 @@ class Outputter:
                 inplace=True,
             )
 
-            source_sites = source["site"].iloc[:4]
+            source_sites = source["site"].iloc[:source_header_rows]
             sites_merged = pd.concat([source_sites, sites.reindex(columns=source_sites.columns)], ignore_index=True)
 
             sites_merged.to_excel(
@@ -399,31 +401,34 @@ class Outputter:
                         "short_target_id": "Short Target ID",
                         "target_type": "Target Type ID",
                         "target_description": "Target description",
-                        "approx_lat": "Approximate Latitude\n(decimal deg, WGS84)",
-                        "approx_lon": "Approximate Longitude\n(decimal deg WGS84)",
-                        "approx_h": "Approximate elevation\n(meters, WGS84)",
-                        "approx_azimuth_angle": "Approximate Boresight Azimuth angle\n(decimal deg)",
-                        "approx_boresight_angle": "Approximate Boresight Elevation angle\n(decimal deg)",
+                        "approx_lat": "Approximate Latitude (WGS84)",
+                        "approx_lon": "Approximate Longitude (WGS84)",
+                        "approx_h": "Approximate elevation",
+                        "approx_azimuth_angle": "Approximate Boresight Azimuth angle",
+                        "approx_boresight_angle": "Approximate Boresight Elevation angle",
                         "primary_direction": "Primary direction",
-                        "side_length": "Side length (m)",
+                        "alignment_mode": "Alignment mode",
+                        "side_length": "Side length",
                         "photo_link": "Photo link",
                         "operational": "Operational",
                         "manufacturer": "Manufacturer",
                         "purpose": "Purpose of target",
-                        "rcs": "Reference RCS (dBm2)",
+                        "rcs": "Reference RCS",
                         "rcs_measurement_conditions": "Reference RCS measurement sensor",
-                        "reference_rcs_accuracy": "Reference RCS measurement expected accuracy (dB)",
-                        "reference_rcs_boresight_angle": "Reference RCS measurement boresite angle (decimal deg)",
-                        "reference_rcs_wavelength": "Reference RCS measurement wavelength (m)",
-                        "reference_rcs_bandwidth": "Reference RCS measurement bandwidth (Hz)",
+                        "reference_rcs_accuracy": "Reference RCS measurement expected accuracy",
+                        "reference_rcs_boresight_angle": "Reference RCS measurement boresight angle",
+                        "reference_rcs_wavelength": "Reference RCS measurement wavelength",
+                        "reference_rcs_bandwidth": "Reference RCS measurement bandwidth",
                         "rcs_accuracy_determination": "RCS accuracy determination method",
-                        "rcs_angle_dependency_availability": "RCS angle dependency availablity",
+                        "rcs_angle_dependency_availability": "RCS angle dependency availability",
+                        "electronic_delay": "Electronic delay",
+                        "electronic_delay_accuracy": "Electronic delay accuracy",
                         "composition": "Composition",
-                        "characterization": "Characterization of reflector",
+                        "characterization": "Characterization of reflector ",  # Trailing space in the template.
                     },
                     inplace=True,
                 )
-                source_targets = source["cr"].iloc[:4]
+                source_targets = source["cr"].iloc[:source_header_rows]
                 targets = pd.concat([source_targets, targets.reindex(columns=source_targets.columns)], ignore_index=True)
                 targets.to_excel(
                     excel_writer, sheet_name="cr", index=False
@@ -435,31 +440,31 @@ class Outputter:
                 surveys.rename(
                     columns={
                         "target_id": "Unique Target ID",
-                        "survey_date": "Survey date (YYYY-MM-DD)",
-                        "lat": "Latitude (decimal deg)",
-                        "lon": "Longitude (decimal deg)",
-                        "elevation": "Elevation (m)",
-                        "position_accuracy": "Position accuracy (cm)",
-                        "crs": "Coordinate Reference System (WKT or EPSG)",
-                        "crs_vx": "CRS X velocity (mm/year)",
-                        "crs_vy": "CRS Y velocity (mm/year)",
-                        "crs_vz": "CRS Z velocity (mm/year)",
-                        "azimuth_angle": "Boresight azimuth angle\n(decimal deg)",
-                        "boresight_angle": "Boresight elevation angle\n(decimal deg)",
-                        "tilt_angle": "Tilt (decimal deg)",
-                        "pointing_accuracy": "Pointing accuracy\n(decimal deg)",
+                        "survey_date": "Survey date",
+                        "lat": "Latitude",
+                        "lon": "Longitude",
+                        "elevation": "Elevation",
+                        "position_accuracy": "Position accuracy",
+                        "crs": "Coordinate Reference System",
+                        "crs_vx": "CRS X velocity",
+                        "crs_vy": "CRS Y velocity",
+                        "crs_vz": "CRS Z velocity",
+                        "azimuth_angle": "Boresight azimuth angle",
+                        "boresight_angle": "Boresight elevation angle",
+                        "tilt_angle": "Tilt",
+                        "pointing_accuracy": "Pointing accuracy",
                         "fence": "Fence",
                         "measurement_method": "Measurement method",
                         "offset_method": "Offset method",
                         "applied_corrections": "Applied corrections",
-                        "gnss_measurement_duration": "GNSS measurement duration\n(hh:mm:ss)",
+                        "gnss_measurement_duration": "GNSS measurement duration",
                         "photo_link": "Photo link",
                         "report_status": "Status report",
                     },
                     inplace=True,
                 )
 
-                source_surveys = source["survey"].iloc[:4]
+                source_surveys = source["survey"].iloc[:source_header_rows]
                 surveys = pd.concat([source_surveys, surveys.reindex(columns=source_surveys.columns)], ignore_index=True)
                 surveys.to_excel(
                     excel_writer, sheet_name="survey", index=False
@@ -484,7 +489,7 @@ class Outputter:
                     },
                     inplace=True,
                 )
-                source_nat_targets = source["dt"].iloc[:4]
+                source_nat_targets = source["dt"].iloc[:source_header_rows]
                 nat_targets = pd.concat([source_nat_targets, nat_targets.reindex(columns=source_nat_targets.columns)], ignore_index=True)
                 nat_targets.to_excel(
                     excel_writer, sheet_name="dt", index=False
@@ -518,7 +523,7 @@ class Outputter:
                     inplace=True,
                 )
 
-                source_nat_surveys = source["survey"].iloc[:4]
+                source_nat_surveys = source["survey"].iloc[:source_header_rows]
                 nat_surveys = pd.concat([source_nat_surveys, nat_surveys.reindex(columns=source_nat_surveys.columns)], ignore_index=True)
                 nat_surveys.to_excel(
                     excel_writer, sheet_name="dt", index=False
